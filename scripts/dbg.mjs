@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const BASE = 'http://localhost:3200/masroofy'; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+const page = await (await b.createBrowserContext()).newPage();
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await page.setCookie({ name: 'masroofy-lang', value: 'en', url: BASE });
+await page.goto(BASE + '/', { waitUntil: 'networkidle0' }); await sleep(900);
+console.log(await page.evaluate(() => [document.cookie, document.documentElement.lang, document.body.innerText.slice(0,60)]));
+await page.goto(BASE + '/login/', { waitUntil: 'networkidle0' }); await sleep(900);
+await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => /demo|التجريبية/.test(x.innerText))?.click()); await sleep(2000);
+await page.goto(BASE + '/app/', { waitUntil: 'networkidle0' }); await sleep(900);
+console.log(await page.evaluate(() => { const vw=innerWidth; const bad=[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>390.5||e.getBoundingClientRect().left<-0.5).slice(0,8).map(e=>e.tagName+'.'+String(e.className).slice(0,70)+' '+Math.round(e.getBoundingClientRect().left)+'-'+Math.round(e.getBoundingClientRect().right)); return [vw, document.documentElement.lang, bad]; }));
+await b.close();

@@ -1,0 +1,9 @@
+node_modules
+.next
+.env.local
+shots
+*.tsbuildinfo
+out
+out-base
+site
+mshots
