@@ -75,6 +75,9 @@ check("B cannot edit A's profile", psql(f"select full_name from profiles where i
 out = q(B, f"insert into subscriptions (user_id,plan_id) values ('{B}','premium')")[1]
 check('user cannot grant themselves a subscription', 'row-level security' in out, out)
 out = q(B, f"insert into usage_events (user_id,event) values ('{A}','x')")[1]
+check('authenticated can select and write the data tables', psql("select has_table_privilege('authenticated','public.profiles','SELECT')::text||has_table_privilege('authenticated','public.transactions','INSERT')::text||has_table_privilege('authenticated','public.budgets','UPDATE')::text")[1] == 'truetruetrue')
+check('anon has no privileges on data tables', psql("select has_table_privilege('anon','public.profiles','SELECT')::text||has_table_privilege('anon','public.transactions','SELECT')::text")[1] == 'falsefalse')
+check('profiles update is column-limited for authenticated', psql("select has_column_privilege('authenticated','public.profiles','full_name','UPDATE')::text||has_column_privilege('authenticated','public.profiles','plan','UPDATE')::text||has_column_privilege('authenticated','public.profiles','role','UPDATE')::text")[1] == 'truefalsefalse')
 check("user cannot log events as someone else", 'row-level security' in out, out)
 check('plans readable by signed-in users', n(B, 'plans') == 2)
 out = q(B, "update plans set name_en='Free!' where id='free'")[1]

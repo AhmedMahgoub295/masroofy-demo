@@ -104,6 +104,9 @@ the counts, and then replaces all current data. It behaves the same in both mode
 
 ## 7. Security notes and known limits
 
+* Table privileges are granted explicitly in `0005_grants.sql`: `authenticated` gets DML on the data
+  tables, `anon` gets nothing on them (every policy is `to authenticated`), and `service_role` gets all.
+  Without those grants the API answers 42501 permission denied even though the tables and policies exist.
 * Every private table carries `user_id` and has RLS enabled; a user can only read and write
   their own rows. Foreign keys that point at another user's row are rejected by trigger, and
   a user cannot change their own `plan` or `role` through the API.
