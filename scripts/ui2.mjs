@@ -1,0 +1,34 @@
+import fs from 'node:fs';
+import puppeteer from 'puppeteer-core';
+const BASE = 'http://localhost:3000/masroofy-demo';
+const PROFILE = process.env.PROFILE || '/tmp/pp-profile';
+const KEY = fs.readFileSync('/downloads/sb-anon-key-1532a25d.txt', 'utf8').trim();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', userDataDir: PROFILE, args: ['--no-sandbox', '--disable-gpu'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 1440, height: 900 });
+const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+const writes = []; page.on('response', (r) => { const u = r.url(); if (u.includes('/rest/v1/transactions') && r.request().method() !== 'GET' && r.request().method() !== 'OPTIONS') writes.push([r.request().method(), r.status()]); });
+await page.goto(BASE + '/app', { waitUntil: 'networkidle0' }); await sleep(2000);
+await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((e) => /معاملة جديدة|New transaction/i.test(e.innerText)); b && b.click(); });
+await sleep(1000);
+// fill by label
+await page.evaluate(() => {
+  const byLabel = (txt) => [...document.querySelectorAll('input,select,textarea')].find((e) => ((document.querySelector(`label[for="${e.id}"]`) || {}).innerText || '').startsWith(txt));
+  const set = (el, v) => { const proto = Object.getPrototypeOf(el); const d = Object.getOwnPropertyDescriptor(proto, 'value'); d.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  set(byLabel('المبلغ'), '42.75');
+  const cat = byLabel('التصنيف'); const opt = [...cat.options].find((o) => o.value); set(cat, opt.value);
+  set(byLabel('الوصف'), 'UI test row');
+});
+await sleep(400);
+const dialogButtons = await page.evaluate(() => [...document.querySelectorAll('[role=dialog] button, dialog button')].map((b) => b.innerText.trim()).filter(Boolean));
+console.log('DIALOG BUTTONS', JSON.stringify(dialogButtons));
+await page.evaluate(() => { const b = [...document.querySelectorAll('[role=dialog] button, dialog button')].find((e) => /حفظ|إضافة|Save|Add/i.test(e.innerText)); b && b.click(); });
+await sleep(2500);
+console.log('WRITES', JSON.stringify(writes));
+await page.goto(BASE + '/app/transactions', { waitUntil: 'networkidle0' }); await sleep(1500);
+const t = await page.evaluate(() => document.body.innerText);
+console.log('HAS ROW', /UI test row/.test(t), '| has 42.75', /42\.75|42,75/.test(t));
+console.log('TEXT', t.replace(/\n+/g, ' | ').slice(0, 220));
+console.log('pageerrors', errors.length);
+await browser.close();

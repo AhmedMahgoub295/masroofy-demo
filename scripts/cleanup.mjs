@@ -1,0 +1,20 @@
+import fs from 'node:fs';
+import puppeteer from 'puppeteer-core';
+const BASE = 'http://localhost:3000/masroofy-demo';
+const KEY = fs.readFileSync('/downloads/sb-anon-key-1532a25d.txt', 'utf8').trim();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', userDataDir: '/tmp/pp-profile', args: ['--no-sandbox', '--disable-gpu'] });
+const page = await browser.newPage();
+await page.goto(BASE + '/app', { waitUntil: 'networkidle0' }); await sleep(1500);
+const out = await page.evaluate(async (anonKey) => {
+  const entry = Object.entries(localStorage).find(([k]) => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  const sess = JSON.parse(entry[1]);
+  const h = { apikey: anonKey, Authorization: 'Bearer ' + sess.access_token, 'Content-Type': 'application/json' };
+  const base = 'https://txaqanxaeiuycrbajabq.supabase.co/rest/v1';
+  const before = await (await fetch(base + '/transactions?select=id', { headers: h })).json();
+  const del = await fetch(base + '/transactions?id=not.is.null', { method: 'DELETE', headers: h });
+  const after = await (await fetch(base + '/transactions?select=id', { headers: h })).json();
+  return { before: before.length, deleteStatus: del.status, after: after.length };
+}, KEY);
+console.log(JSON.stringify(out));
+await browser.close();

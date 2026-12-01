@@ -71,7 +71,10 @@ Dashboard > **Authentication** > **Sign In / Providers** > **Email**.
 4. Add `https://ahmedmahgoub295.github.io` (and `http://localhost:3000` for local work) under
    **Authorized JavaScript origins** if Google asks for them.
 
-The app shows the Google button only in cloud mode, and only on the login and register pages.
+The app shows the Google button only in cloud mode, only on the login and register pages, and only when
+`NEXT_PUBLIC_GOOGLE_ENABLED=true` is set at build time. Leave that off until this step is done, so the
+deployed site never shows a button that fails. Switching Google on later is: enable the provider here,
+then add the repository variable `NEXT_PUBLIC_GOOGLE_ENABLED` = `true` and redeploy. Nothing else changes.
 
 ## 5. Switch the deployed site to cloud mode
 

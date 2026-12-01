@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { useAuth } from '@/lib/auth/provider';
 import { Button } from '@/components/ui';
+import { GOOGLE_ENABLED } from '@/lib/config';
 
 const G = (
   <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
@@ -13,10 +14,11 @@ const G = (
   </svg>
 );
 
-/** "Continue with Google". Only rendered in Supabase mode; sign-in and sign-up are the same action for Google. */
+/** "Continue with Google". Only in Supabase mode and only when the Google provider is enabled for the project
+ *  (NEXT_PUBLIC_GOOGLE_ENABLED=true); sign-in and sign-up are the same action for Google. */
 export function GoogleButton({ onError }: { onError: (msg: string) => void }) {
   const { t } = useI18n(); const { mode, signInWithGoogle } = useAuth(); const [busy, setBusy] = useState(false);
-  if (mode !== 'supabase') return null;
+  if (mode !== 'supabase' || !GOOGLE_ENABLED) return null;
   return (
     <>
       <Button type="button" variant="outline" size="lg" className="w-full" icon={G} loading={busy}

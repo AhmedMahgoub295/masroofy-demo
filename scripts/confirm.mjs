@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+const LINK = process.env.LINK;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', userDataDir: '/tmp/pp-profile', args: ['--no-sandbox', '--disable-gpu'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 1440, height: 900 });
+const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+const calls = []; page.on('response', (r) => { const u = r.url(); if (u.includes('/auth/v1/')) calls.push([r.status(), u.split('/auth/v1/')[1].split('?')[0]]); });
+await page.goto(LINK, { waitUntil: 'networkidle0', timeout: 60000 }).catch((e) => console.log('goto err', e.message));
+await sleep(3000);
+console.log('URL', page.url());
+console.log('auth calls', JSON.stringify(calls));
+const t = await page.evaluate(() => document.body.innerText);
+console.log('TEXT', t.replace(/\n+/g, ' | ').slice(0, 400));
+console.log('pageerrors', errors.length, errors.slice(0, 3));
+await browser.close();
