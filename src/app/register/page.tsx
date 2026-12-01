@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import { AuthError, useAuth } from '@/lib/auth/provider';
 import { AuthFrame } from '@/components/features/auth-frame';
 import { Button, Field, Input } from '@/components/ui';
+import { GoogleButton } from '@/components/features/google-button';
 
 export default function RegisterPage() {
   const { t } = useI18n(); const { signUp } = useAuth(); const router = useRouter();
@@ -23,6 +24,7 @@ export default function RegisterPage() {
   return (
     <AuthFrame title={t('auth.registerTitle')} sub={t('auth.registerSub')}>
       {info ? <div className="space-y-4"><p className="rounded-xl bg-accent/10 px-4 py-3 text-sm font-medium text-accent">{info}</p><Link href="/login" className="font-bold text-accent">{t('auth.backToLogin')}</Link></div> : (
+        <><GoogleButton onError={setForm} />
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Field label={t('auth.name')} error={err.name}>{(id, inv) => <Input id={id} autoComplete="name" invalid={inv} value={v.name} onChange={set('name')} />}</Field>
           <Field label={t('auth.email')} error={err.email}>{(id, inv) => <Input id={id} type="email" autoComplete="email" dir="ltr" invalid={inv} value={v.email} onChange={set('email')} />}</Field>
@@ -30,7 +32,7 @@ export default function RegisterPage() {
           <Field label={t('auth.confirm')} error={err.pw2}>{(id, inv) => <Input id={id} type="password" autoComplete="new-password" dir="ltr" invalid={inv} value={v.pw2} onChange={set('pw2')} />}</Field>
           {form && <p role="alert" className="rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm font-medium text-danger">{form}</p>}
           <Button type="submit" variant="accent" size="lg" className="w-full" loading={busy}>{t('auth.register')}</Button>
-        </form>)}
+        </form></>)}
       <p className="mt-6 text-center text-sm text-muted">{t('auth.haveAccount')} <Link href="/login" className="font-bold text-accent">{t('auth.login')}</Link></p>
     </AuthFrame>
   );

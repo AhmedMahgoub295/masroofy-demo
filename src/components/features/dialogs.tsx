@@ -27,7 +27,7 @@ export type DialogState =
   | { kind: 'contribute'; goalId: string }
   | { kind: 'category'; edit?: Category; catKind?: 'income' | 'expense' }
   | { kind: 'account'; edit?: Account }
-  | { kind: 'delete'; message: string; run: () => Promise<void> }
+  | { kind: 'delete'; message: string; run: () => Promise<void>; confirmLabel?: string }
   | null;
 
 const DialogCtx = createContext<{ open: (d: NonNullable<DialogState>) => void; close: () => void }>({ open: () => {}, close: () => {} });
@@ -48,7 +48,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       {state?.kind === 'contribute' && <ContributeDialog goalId={state.goalId} onClose={close} />}
       {state?.kind === 'category' && <CategoryDialog edit={state.edit} catKind={state.catKind} onClose={close} />}
       {state?.kind === 'account' && <AccountDialog edit={state.edit} onClose={close} />}
-      {state?.kind === 'delete' && <ConfirmDialog open onClose={close} message={state.message} onConfirm={state.run} />}
+      {state?.kind === 'delete' && <ConfirmDialog open onClose={close} message={state.message} onConfirm={state.run} confirmLabel={state.confirmLabel} />}
     </DialogCtx.Provider>
   );
 }

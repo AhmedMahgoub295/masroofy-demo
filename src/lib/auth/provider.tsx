@@ -8,6 +8,7 @@ import { SupabaseRepository } from '../data/supabase-repo';
 import type { Repository } from '../data/repository';
 import { buildDemoData, defaultStructure } from '../data/demo';
 import { todayISO } from '../finance/dates';
+import { appUrl } from '../config';
 import { createUser, normEmail, setUserPassword, userExists, verifyUser } from './local';
 
 export type AuthStatus = 'loading' | 'anon' | 'authed';
@@ -15,6 +16,7 @@ export type AuthErrorCode = 'invalid' | 'exists' | 'notFound' | 'generic' | 'con
 interface AuthCtx {
   status: AuthStatus; profile: Profile | null; repo: Repository | null; mode: 'local' | 'supabase'; canSimulatePlan: boolean;
   signIn(email: string, pw: string): Promise<void>;
+  signInWithGoogle(): Promise<void>;
   signUp(name: string, email: string, pw: string): Promise<{ needsConfirmation: boolean }>;
   signOut(): Promise<void>;
   requestReset(email: string): Promise<'sent' | 'local'>;
@@ -34,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [repo, setRepo] = useState<Repository | null>(null);
   const prefs = useRef({ lang, theme });
+  const uidRef = useRef<string | null>(null);
   prefs.current = { lang, theme };
 
   const applyProfile = useCallback((p: Profile, r: Repository) => {
@@ -61,6 +64,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const sb = getSupabase();
     const load = async (uid: string, email: string, meta?: string) => {
+      if (uidRef.current === uid) return; // token refreshes and tab re-focus fire SIGNED_IN again: do not rebuild the session
+      uidRef.current = uid;
+      localStorage.removeItem(LS.session); // a leftover demo/local session must not win over a real account on the next visit
       const { data } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (cancelled) return;
       const p: Profile = data
@@ -75,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       else setStatus('anon');
     });
     const { data: sub } = sb.auth.onAuthStateChange((evt, s) => {
-      if (evt === 'SIGNED_OUT') { setProfile(null); setRepo(null); setStatus('anon'); }
+      if (evt === 'SIGNED_OUT') { uidRef.current = null; setProfile(null); setRepo(null); setStatus('anon'); }
       else if (evt === 'SIGNED_IN' && s) void load(s.user.id, s.user.email ?? '', s.user.user_metadata?.full_name);
     });
     return () => { cancelled = true; sub.subscription.unsubscribe(); };
@@ -96,9 +102,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch { throw new AuthError('invalid'); }
   };
 
+  const signInWithGoogle: AuthCtx['signInWithGoogle'] = async () => {
+    if (!isSupabaseConfigured) throw new AuthError('generic');
+    const { error } = await getSupabase().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl('/app'), queryParams: { prompt: 'select_account' } } });
+    if (error) throw new AuthError('generic');
+  };
+
   const signUp: AuthCtx['signUp'] = async (name, email, pw) => {
     if (isSupabaseConfigured) {
-      const { data, error } = await getSupabase().auth.signUp({ email: normEmail(email), password: pw, options: { data: { full_name: name, language: lang }, emailRedirectTo: `${location.origin}/login` } });
+      const { data, error } = await getSupabase().auth.signUp({ email: normEmail(email), password: pw, options: { data: { full_name: name, language: lang }, emailRedirectTo: appUrl('/login') } });
       if (error) throw new AuthError(/registered|exists/i.test(error.message) ? 'exists' : 'generic');
       return { needsConfirmation: !data.session };
     }
@@ -116,14 +128,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
-    if (isSupabaseConfigured && profile && !profile.demo) await getSupabase().auth.signOut();
+    if (isSupabaseConfigured && profile && !profile.demo) { uidRef.current = null; await getSupabase().auth.signOut(); }
     localStorage.removeItem(LS.session);
     setProfile(null); setRepo(null); setStatus('anon');
   };
 
   const requestReset: AuthCtx['requestReset'] = async (email) => {
     if (isSupabaseConfigured) {
-      const { error } = await getSupabase().auth.resetPasswordForEmail(normEmail(email), { redirectTo: `${location.origin}/reset-password` });
+      const { error } = await getSupabase().auth.resetPasswordForEmail(normEmail(email), { redirectTo: appUrl('/reset-password') });
       if (error) throw new AuthError('generic');
       return 'sent';
     }
@@ -174,7 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AuthCtx>(() => ({
     status, profile, repo, mode: isSupabaseConfigured ? 'supabase' : 'local', canSimulatePlan: !isSupabaseConfigured || allowPlanSimulation || !!profile?.demo,
-    signIn, signUp, signOut, requestReset, localReset, updatePassword, updateProfile, startDemo, setPlan,
+    signIn, signInWithGoogle, signUp, signOut, requestReset, localReset, updatePassword, updateProfile, startDemo, setPlan,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [status, profile, repo]);
   void currency;

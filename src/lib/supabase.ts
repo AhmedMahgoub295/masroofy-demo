@@ -9,5 +9,5 @@ export const allowPlanSimulation = process.env.NEXT_PUBLIC_ALLOW_PLAN_SIMULATION
 let client: SupabaseClient | null = null;
 export function getSupabase(): SupabaseClient {
   if (!isSupabaseConfigured) throw new Error('Supabase is not configured');
-  return (client ??= createClient(url!, anon!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }));
+  return (client ??= createClient(url!, anon!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } }));
 }

@@ -1,7 +1,6 @@
 -- Masroofy | مصروفي — core schema. Run migrations in order (0001 → 0004).
 -- Money is numeric(14,2). Every private table carries user_id and is protected by RLS (see 0002).
 
-create extension if not exists "pgcrypto";
 
 -- ---------- Platform / future-proofing tables ----------
 create table public.tenants (            -- white-label customers (banks, fintechs). One default tenant for the public app.

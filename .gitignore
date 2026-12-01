@@ -7,3 +7,11 @@ out
 out-base
 site
 mshots
+
+# local build/test artifacts
+out-local/
+out-sb/
+out-sb/
+serve.mjs
+mshots/
+shots/

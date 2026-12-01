@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import { AuthError, useAuth } from '@/lib/auth/provider';
 import { AuthFrame } from '@/components/features/auth-frame';
 import { Button, Field, Input } from '@/components/ui';
+import { GoogleButton } from '@/components/features/google-button';
 
 export default function LoginPage() {
   const { t } = useI18n(); const { signIn, startDemo } = useAuth(); const router = useRouter();
@@ -19,6 +20,7 @@ export default function LoginPage() {
   };
   return (
     <AuthFrame title={t('auth.welcomeBack')} sub={t('auth.loginSub')}>
+      <GoogleButton onError={setForm} />
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label={t('auth.email')} error={err.email}>{(id, inv) => <Input id={id} type="email" autoComplete="email" dir="ltr" invalid={inv} value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
         <Field label={t('auth.password')} error={err.pw}>{(id, inv) => <Input id={id} type="password" autoComplete="current-password" dir="ltr" invalid={inv} value={pw} onChange={(e) => setPw(e.target.value)} />}</Field>

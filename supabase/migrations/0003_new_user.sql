@@ -3,7 +3,7 @@ create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles (id, full_name, language)
-  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', ''), case when new.raw_user_meta_data->>'language' = 'en' then 'en' else 'ar' end);
+  values (new.id, coalesce(nullif(new.raw_user_meta_data->>'full_name',''), nullif(new.raw_user_meta_data->>'name',''), ''), case when new.raw_user_meta_data->>'language' = 'en' then 'en' else 'ar' end);
 
   insert into public.accounts (id, user_id, key, type) values
     (gen_random_uuid(), new.id, 'cash', 'cash'), (gen_random_uuid(), new.id, 'bank', 'bank');

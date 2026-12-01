@@ -10,7 +10,8 @@ import { IconBubble } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/toast';
 import { CURRENCIES } from '@/lib/format';
 import { download } from '@/lib/download';
-import { emptyData, type AppData, type Lang, type Theme } from '@/lib/types';
+import { type Lang, type Theme } from '@/lib/types';
+import { BackupError, createBackup, parseBackup } from '@/lib/backup';
 import type { TKey } from '@/lib/i18n/dict';
 import { allowPlanSimulation, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -24,11 +25,22 @@ export default function SettingsPage() {
   const [name, setName] = useState(profile!.name); const [pw, setPw] = useState(''); const [pwErr, setPwErr] = useState(''); const file = useRef<HTMLInputElement>(null);
   useEffect(() => { if (location.hash === '#plan') document.getElementById('plan')?.scrollIntoView({ behavior: 'smooth' }); }, []);
   const p = profile!; const guard = async (fn: () => Promise<void>, ok: TKey) => { try { await fn(); toast(t(ok)); } catch { toast(t('c.error'), 'error'); } };
-  const backup = () => download(`masroofy-backup-${today}.json`, JSON.stringify({ app: 'masroofy', version: 1, exportedAt: new Date().toISOString(), data }, null, 2), 'application/json');
+  const backup = () => download(`masroofy-backup-${today}.json`, JSON.stringify(createBackup(data, { currency: p.currency, language: p.language, theme: p.theme, weekStart: p.weekStart }), null, 2), 'application/json');
   const restore = async (f?: File) => {
     if (!f) return;
-    try { const j = JSON.parse(await f.text()); if (j?.app !== 'masroofy' || typeof j.data !== 'object') throw 0; const d: AppData = { ...emptyData(), ...j.data }; for (const k of Object.keys(emptyData())) if (!Array.isArray((d as never)[k])) throw 0; await replaceAll(d); toast(t('s.restoreOk')); } catch { toast(t('s.restoreBad'), 'error'); }
     if (file.current) file.current.value = '';
+    try {
+      if (f.size > 50_000_000) throw new BackupError('tooLarge');
+      const r = parseBackup(await f.text());
+      const c = r.counts;
+      open({ kind: 'delete', confirmLabel: t('s.restoreDo'),
+        message: `${t('s.restoreConfirm')} ${fmt.num(c.transactions)} ${t('s.restoreRows')}, ${fmt.num(c.accounts)} ${t('s.accounts')}, ${fmt.num(c.debts)} ${t('nav.debts')}, ${fmt.num(c.goals)} ${t('nav.goals')}.${r.remappedIds ? ` ${t('s.restoreFixedIds')}` : ''}`,
+        run: async () => { try { await replaceAll(r.data); toast(t('s.restoreOk')); } catch { toast(t('c.error'), 'error'); } } });
+    } catch (e) {
+      if (e instanceof BackupError && e.code === 'version') toast(t('s.restoreNewer'), 'error');
+      else if (e instanceof BackupError && e.code === 'row') toast(`${t('s.restoreBadAt')} ${e.detail}`, 'error');
+      else toast(t('s.restoreBad'), 'error');
+    }
   };
   const changePw = async () => { if (pw.length < 8) { setPwErr(t('v.password')); return; } setPwErr(''); try { await updatePassword(pw); setPw(''); toast(t('auth.passwordChanged')); } catch (e) { toast(e instanceof AuthError ? t('c.error') : t('c.error'), 'error'); } };
   const catList = (kind: 'expense' | 'income') => data.categories.filter((c) => c.kind === kind);
@@ -66,6 +78,7 @@ export default function SettingsPage() {
           <IconButton label={t('c.edit')} onClick={() => open({ kind: 'account', edit: a })}><Pencil className="size-4" /></IconButton><IconButton label={t('c.delete')} className="hover:text-danger" onClick={() => delAcc(a.id)}><Trash2 className="size-4" /></IconButton></div>)}</div></section>
       <section className="card space-y-3 p-5"><SectionTitle>{t('s.data')}</SectionTitle>
         <p className="text-xs text-muted">{t('s.storage')}: <b>{mode === 'supabase' && !p.demo ? t('s.storageCloud') : t('s.storageLocal')}</b></p>
+        <p className="text-xs text-muted">{t('s.backupHint')}</p>
         <div className="flex flex-wrap gap-2.5">
           <Button size="sm" variant="outline" icon={<Download className="size-4" />} onClick={backup}>{t('s.exportBackup')}</Button>
           <Button size="sm" variant="outline" icon={<Upload className="size-4" />} onClick={() => file.current?.click()}>{t('s.restore')}</Button>

@@ -21,19 +21,31 @@ end $$;
 
 -- Cross-table integrity: a row may only reference parents owned by the same user.
 create or replace function public.assert_same_owner() returns trigger language plpgsql as $$
+declare
+  acc uuid; cat uuid;
 begin
   if tg_table_name = 'transactions' then
-    if new.account_id is not null and not exists (select 1 from public.accounts where id = new.account_id and user_id = new.user_id) then raise exception 'foreign account'; end if;
-    if new.to_account_id is not null and not exists (select 1 from public.accounts where id = new.to_account_id and user_id = new.user_id) then raise exception 'foreign account'; end if;
+    foreach acc in array array[new.account_id, new.to_account_id] loop
+      if acc is not null and not exists (select 1 from public.accounts where id = acc and user_id = new.user_id) then raise exception 'foreign account'; end if;
+    end loop;
+    if new.category_id is not null and not exists (select 1 from public.categories where id = new.category_id and user_id = new.user_id) then raise exception 'foreign category'; end if;
+  elsif tg_table_name = 'recurring_transactions' then
+    if not exists (select 1 from public.accounts where id = new.account_id and user_id = new.user_id) then raise exception 'foreign account'; end if;
+    if new.category_id is not null and not exists (select 1 from public.categories where id = new.category_id and user_id = new.user_id) then raise exception 'foreign category'; end if;
+  elsif tg_table_name = 'budgets' then
     if new.category_id is not null and not exists (select 1 from public.categories where id = new.category_id and user_id = new.user_id) then raise exception 'foreign category'; end if;
   elsif tg_table_name = 'debt_payments' then
     if not exists (select 1 from public.debts where id = new.debt_id and user_id = new.user_id) then raise exception 'foreign debt'; end if;
+    if new.account_id is not null and not exists (select 1 from public.accounts where id = new.account_id and user_id = new.user_id) then raise exception 'foreign account'; end if;
   elsif tg_table_name = 'goal_contributions' then
     if not exists (select 1 from public.savings_goals where id = new.goal_id and user_id = new.user_id) then raise exception 'foreign goal'; end if;
+    if new.account_id is not null and not exists (select 1 from public.accounts where id = new.account_id and user_id = new.user_id) then raise exception 'foreign account'; end if;
   end if;
   return new;
 end $$;
 create trigger tx_owner before insert or update on public.transactions for each row execute function public.assert_same_owner();
+create trigger rec_owner before insert or update on public.recurring_transactions for each row execute function public.assert_same_owner();
+create trigger bud_owner before insert or update on public.budgets for each row execute function public.assert_same_owner();
 create trigger dp_owner before insert or update on public.debt_payments for each row execute function public.assert_same_owner();
 create trigger gc_owner before insert or update on public.goal_contributions for each row execute function public.assert_same_owner();
 
